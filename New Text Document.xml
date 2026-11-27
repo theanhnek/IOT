@@ -1,0 +1,160 @@
+<mxfile host="app.diagrams.net" modified="2026-11-13T12:45:00.000Z" agent="Antigravity" version="21.0.0" type="device">
+  <diagram id="IOT_SmartPot_Diagram" name="Sơ đồ truyền nhận dữ liệu">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- TIÊU ĐỀ SƠ ĐỒ -->
+        <mxCell id="title" value="&lt;b&gt;&lt;font style=&quot;font-size: 18px;&quot;&gt;SƠ ĐỒ TRUYỀN VÀ NHẬN DỮ LIỆU TOÀN HỆ THỐNG - CHẬU CÂY THÔNG MINH&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;(Tích hợp 2 Luồng Căn bản &amp;amp; 3 Luồng Nâng cao theo yêu cầu Đồ án)&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="240" y="20" width="700" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- KHUNG PHẦN CỨNG BÊN TRÁI -->
+        <mxCell id="box_hardware" value="" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#880e4f;strokeWidth=2;dashed=1;dashPattern=8 8;fillColor=#faf5f8;arcSize=10;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="450" height="540" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_hardware" value="&lt;b&gt;&lt;font style=&quot;font-size: 14px;&quot; color=&quot;#880e4f&quot;&gt;KHỐI THIẾT BỊ / PHẦN CỨNG TẠI CHẬU&lt;/font&gt;&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="110" y="90" width="310" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- THIẾT BỊ INPUT -->
+        <mxCell id="in_soil" value="&lt;b&gt;CB Độ ẩm đất&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;(Input 1 - Căn bản 1)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#7b1fa2;fontColor=#ffffff;strokeColor=#4a148c;arcSize=30;" vertex="1" parent="1">
+          <mxGeometry x="60" y="140" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="in_ldr" value="&lt;b&gt;Quang trở LDR&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;(Input 2 - Nâng cao 1)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ef6c00;fontColor=#ffffff;strokeColor=#e65100;arcSize=30;" vertex="1" parent="1">
+          <mxGeometry x="60" y="230" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="in_dht" value="&lt;b&gt;Cảm biến DHT11&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;(Input 3 - Nâng cao 2)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1565c0;fontColor=#ffffff;strokeColor=#0d47a1;arcSize=30;" vertex="1" parent="1">
+          <mxGeometry x="60" y="320" width="160" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- THIẾT BỊ OUTPUT -->
+        <mxCell id="out_pump" value="&lt;b&gt;Relay + Máy bơm mini&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;(Output 1 - Căn bản 2)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2e7d32;fontColor=#ffffff;strokeColor=#1b5e20;arcSize=30;" vertex="1" parent="1">
+          <mxGeometry x="60" y="410" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="out_led" value="&lt;b&gt;Đèn LED quang hợp&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;(Output 2 - Nâng cao 1)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f57c00;fontColor=#ffffff;strokeColor=#bf360c;arcSize=30;" vertex="1" parent="1">
+          <mxGeometry x="60" y="485" width="160" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="out_buzzer" value="&lt;b&gt;Còi Buzzer báo động&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;(Output 3 - Nâng cao 3)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#c62828;fontColor=#ffffff;strokeColor=#b71c1c;arcSize=30;" vertex="1" parent="1">
+          <mxGeometry x="60" y="555" width="160" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- BOARD ESP32 -->
+        <mxCell id="board_esp" value="&lt;b&gt;&lt;font style=&quot;font-size: 15px;&quot;&gt;Board ESP32&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Bộ vi điều khiển&lt;br&gt;trung tâm &amp;amp;&lt;br&gt;MQTT Client&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#4a154b;fontColor=#ffffff;strokeColor=#311b92;arcSize=20;" vertex="1" parent="1">
+          <mxGeometry x="300" y="220" width="160" height="260" as="geometry" />
+        </mxCell>
+
+        <!-- KHUNG WEBSITE BÊN PHẢI -->
+        <mxCell id="box_website" value="" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#0277bd;strokeWidth=2;dashed=1;dashPattern=8 8;fillColor=#f4f9fd;arcSize=10;" vertex="1" parent="1">
+          <mxGeometry x="720" y="80" width="410" height="540" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_website" value="&lt;b&gt;&lt;font style=&quot;font-size: 14px;&quot; color=&quot;#0277bd&quot;&gt;HỆ THỐNG WEBSITE QUẢN LÝ&lt;/font&gt;&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="780" y="90" width="290" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- BACK-END & FRONT-END -->
+        <mxCell id="backend" value="&lt;b&gt;&lt;font style=&quot;font-size: 15px;&quot;&gt;Back-end&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Node.js / Express&lt;br&gt;+ Mosquitto&lt;br&gt;MQTT Broker&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0277bd;fontColor=#ffffff;strokeColor=#01579b;arcSize=20;" vertex="1" parent="1">
+          <mxGeometry x="745" y="240" width="160" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="frontend" value="&lt;b&gt;&lt;font style=&quot;font-size: 15px;&quot;&gt;Front-end&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Giao diện Web&lt;br&gt;Dashboard quản lý&lt;br&gt;(HTML/CSS/JS)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0288d1;fontColor=#ffffff;strokeColor=#01579b;arcSize=20;" vertex="1" parent="1">
+          <mxGeometry x="945" y="240" width="160" height="220" as="geometry" />
+        </mxCell>
+
+        <!-- GIAO TIẾP GIỮA BACKEND VÀ FRONTEND -->
+        <mxCell id="edge_be_fe" value="Data update&lt;br&gt;(WebSocket)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#01579b;strokeWidth=2;fontColor=#01579b;fontSize=10;" edge="1" parent="1" source="backend" target="frontend">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="925" y="320" />
+              <mxPoint x="925" y="320" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_fe_be" value="Lệnh nút bấm&lt;br&gt;(HTTP / WS)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#01579b;strokeWidth=2;fontColor=#01579b;fontSize=10;" edge="1" parent="1" source="frontend" target="backend">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="925" y="380" />
+              <mxPoint x="925" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- KHU VỰC INTERNET / MQTT Ở GIỮA -->
+        <mxCell id="lbl_mqtt" value="&lt;b&gt;&lt;font style=&quot;font-size: 13px;&quot;&gt;Internet&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#d84315&quot;&gt;&lt;b&gt;Giao thức MQTT&lt;/b&gt;&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="540" y="190" width="130" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- CÁC MŨI TÊN LIÊN KẾT NỘI BỘ PHẦN CỨNG -->
+        <mxCell id="edge_in1_esp" value="Đọc độ ẩm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#8e24aa;strokeWidth=2;fontSize=10;fontColor=#8e24aa;" edge="1" parent="1" source="in_soil" target="board_esp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_in2_esp" value="Đo ánh sáng" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#ef6c00;strokeWidth=2;dashed=1;fontSize=10;fontColor=#ef6c00;" edge="1" parent="1" source="in_ldr" target="board_esp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_in3_esp" value="Đo T° &amp; Độ ẩm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1565c0;strokeWidth=2;fontSize=10;fontColor=#1565c0;" edge="1" parent="1" source="in_dht" target="board_esp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_esp_out1" value="Kích Relay" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2e7d32;strokeWidth=2;fontSize=10;fontColor=#2e7d32;" edge="1" parent="1" source="board_esp" target="out_pump">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_esp_out2" value="Tự động bật/tắt LED" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#f57c00;strokeWidth=2;dashed=1;fontSize=10;fontColor=#f57c00;" edge="1" parent="1" source="board_esp" target="out_led">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_esp_out3" value="Kêu còi" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#c62828;strokeWidth=2;dashed=1;dashPattern=1 4;fontSize=10;fontColor=#c62828;" edge="1" parent="1" source="board_esp" target="out_buzzer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- CÁC ĐƯỜNG TRUYỀN MQTT GIỮA ESP VÀ BACKEND -->
+        <mxCell id="mqtt_cb1" value="CB1: MQTT Pub 'device/soil' (% độ ẩm)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#8e24aa;strokeWidth=3;fontSize=11;fontColor=#8e24aa;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="460" y="270" as="sourcePoint" />
+            <mxPoint x="745" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="mqtt_nc2" value="NC2: MQTT Pub 'device/dht' (nhiệt độ, ẩm)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1565c0;strokeWidth=3;fontSize=11;fontColor=#1565c0;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="460" y="320" as="sourcePoint" />
+            <mxPoint x="745" y="320" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="mqtt_cb2" value="CB2: MQTT Sub 'device/pump' (Lệnh bơm ON/OFF)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2e7d32;strokeWidth=3;fontSize=11;fontColor=#2e7d32;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="745" y="390" as="sourcePoint" />
+            <mxPoint x="460" y="390" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="mqtt_nc3" value="NC3: MQTT Sub 'device/buzzer' (Lệnh còi)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#c62828;strokeWidth=3;dashed=1;dashPattern=4 4;fontSize=11;fontColor=#c62828;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="745" y="440" as="sourcePoint" />
+            <mxPoint x="460" y="440" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- BẢNG CHÚ GIẢI (LEGEND) PHÍA DƯỚI -->
+        <mxCell id="box_legend" value="" style="rounded=1;whiteSpace=wrap;html=1;strokeColor=#b0bec5;fillColor=#ffffff;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="1090" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_legend_title" value="&lt;b&gt;CHÚ GIẢI CÁC LUỒNG DỮ LIỆU:&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#37474f;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="55" y="645" width="250" height="25" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_cb1" value="&lt;font color=&quot;#8e24aa&quot;&gt;&lt;b&gt;──► CB1 (Căn bản 1):&lt;/b&gt;&lt;/font&gt; Cảm biến độ ẩm đất ➔ ESP32 ➔ Web Backend ➔ Web Frontend (Hiển thị % đất)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="670" width="560" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_cb2" value="&lt;font color=&quot;#2e7d32&quot;&gt;&lt;b&gt;◄── CB2 (Căn bản 2):&lt;/b&gt;&lt;/font&gt; Nút bấm trên Web ➔ Web Backend ➔ ESP32 ➔ Kích Relay bật máy bơm nước" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="615" y="670" width="510" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_nc1" value="&lt;font color=&quot;#ef6c00&quot;&gt;&lt;b&gt;--► NC1 (Nâng cao 1):&lt;/b&gt;&lt;/font&gt; Quang trở LDR ➔ ESP32 ➔ Tự động bật LED quang hợp (Xử lý tại chỗ, không qua Web)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="695" width="560" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_nc2" value="&lt;font color=&quot;#1565c0&quot;&gt;&lt;b&gt;──► NC2 (Nâng cao 2):&lt;/b&gt;&lt;/font&gt; DHT11 ➔ ESP32 ➔ MQTT Broker ➔ Web Frontend" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="615" y="695" width="300" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_nc3" value="&lt;font color=&quot;#c62828&quot;&gt;&lt;b&gt;◄- - NC3 (Nâng cao 3):&lt;/b&gt;&lt;/font&gt; Web ➔ Buzzer phát âm thanh" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="915" y="695" width="210" height="25" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

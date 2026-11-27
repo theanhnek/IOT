@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hệ Thống Giám Sát & Điều Khiển Nông Nghiệp Thông Minh IoT ESP32</title>
+  <!-- Google Fonts: Be Vietnam Pro -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-color: #f3f6f9;
+      --card-bg: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --primary: #10b981;
+      
+      /* Màu trạng thái độ ẩm đất */
+      --status-red: #ef4444;
+      --status-red-bg: #fef2f2;
+      --status-yellow: #f59e0b;
+      --status-yellow-bg: #fffbeb;
+      --status-green: #10b981;
+      --status-green-bg: #ecfdf5;
+
+      /* Màu máy bơm & DHT11 */
+      --pump-active: #0284c7;
+      --pump-active-bg: #e0f2fe;
+
+      /* Màu định vị chậu (Locator Relay) */
+      --locate-active: #7c3aed;
+      --locate-active-bg: #f5f3ff;
+
+      --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 16px 32px -4px rgba(15, 23, 42, 0.08), 0 8px 16px -6px rgba(15, 23, 42, 0.04);
+      --radius: 26px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(2, 132, 199, 0.07) 0px, transparent 50%);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1380px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .badge-iot {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .badge-iot .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #0284c7;
+      box-shadow: 0 0 8px #0284c7;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    /* Grid Layout: 4 Cột bằng nhau, cao đều nhau */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    /* Card Styling: Căn đều từng frame và dài bằng nhau (min-height 550px) */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 34px 26px;
+      min-height: 550px;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 22px 36px -6px rgba(15, 23, 42, 0.11);
+    }
+
+    /* Frame Tiêu đề */
+    .card-header-area {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .card h2 {
+      font-size: 19px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Frame Nội dung giữa */
+    .card-body-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      padding: 8px 0;
+    }
+
+    /* ================================================= */
+    /* CỘT 1: ĐỘ ẨM ĐẤT (SOIL MOISTURE)                */
+    /* ================================================= */
+    .gauge-wrapper {
+      position: relative;
+      width: 176px;
+      height: 176px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .gauge-bg {
+      fill: none;
+      stroke: #f1f5f9;
+      stroke-width: 13;
+    }
+
+    .gauge-bar {
+      fill: none;
+      stroke-width: 13;
+      stroke-linecap: round;
+      stroke-dasharray: 471;
+      stroke-dashoffset: 235;
+      transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.4s ease;
+    }
+
+    .gauge-content {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .moisture-value {
+      font-size: 42px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1;
+    }
+
+    .moisture-unit {
+      font-size: 18px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .moisture-label {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 500;
+      margin-top: 3px;
+    }
+
+    .status-pill {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.3s ease;
+    }
+
+    .color-legend {
+      width: 100%;
+      max-width: 240px;
+      margin-top: 20px;
+    }
+
+    .color-gradient-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #ef4444 0%, #f59e0b 50%, #10b981 100%);
+      width: 100%;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    /* ================================================= */
+    /* CỘT 2: MÁY BƠM NƯỚC (RELAY OUTPUT 1)             */
+    /* ================================================= */
+    .pump-graphic {
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 3px dashed #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.4s ease;
+      margin-bottom: 22px;
+    }
+
+    .pump-graphic.active {
+      background: var(--pump-active-bg);
+      border-color: #38bdf8;
+      border-style: solid;
+      box-shadow: 0 0 28px rgba(2, 132, 199, 0.25);
+    }
+
+    .pump-icon {
+      font-size: 54px;
+      transition: transform 0.3s ease;
+      user-select: none;
+    }
+
+    .pump-graphic.active .pump-icon {
+      animation: waterSpray 1.4s infinite ease-in-out;
+    }
+
+    @keyframes waterSpray {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.08); }
+    }
+
+    .water-waves {
+      display: none;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid #38bdf8;
+      animation: ripple 1.6s infinite ease-out;
+    }
+
+    .pump-graphic.active .water-waves {
+      display: block;
+    }
+
+    @keyframes ripple {
+      0% { transform: scale(1); opacity: 0.8; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+
+    .relay-status-text {
+      text-align: center;
+    }
+
+    .relay-state {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .relay-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ================================================= */
+    /* CỘT 3: CẢM BIẾN DHT11 KHÔNG KHÍ (INPUT 3)       */
+    /* ================================================= */
+    .dht-box-group {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dht-metric-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+    }
+
+    .dht-metric-box:hover {
+      background: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+      border-color: #cbd5e1;
+    }
+
+    .metric-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .metric-desc {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .dht-right {
+      text-align: right;
+    }
+
+    .dht-value {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1;
+    }
+
+    .dht-unit {
+      font-size: 14px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .dht-status-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 6px;
+      display: inline-block;
+      margin-top: 4px;
+    }
+
+    .dht-summary-bar {
+      background: #f1f5f9;
+      border-radius: 13px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #475569;
+      margin-top: 3px;
+    }
+
+    .dht-summary-bar strong {
+      color: #059669;
+      font-weight: 700;
+    }
+
+    /* ================================================= */
+    /* CỘT 4: ĐỊNH VỊ CHẬU CÂY (RELAY LOCATOR)         */
+    /* ================================================= */
+    .locate-graphic {
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 3px dashed #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.4s ease;
+      margin-bottom: 22px;
+    }
+
+    .locate-graphic.active {
+      background: var(--locate-active-bg);
+      border-color: #a855f7;
+      border-style: solid;
+      box-shadow: 0 0 30px rgba(124, 58, 237, 0.28);
+    }
+
+    .locate-icon {
+      font-size: 54px;
+      transition: transform 0.3s ease;
+      user-select: none;
+    }
+
+    .locate-graphic.active .locate-icon {
+      animation: potBlink 1s infinite alternate ease-in-out;
+    }
+
+    @keyframes potBlink {
+      0% { transform: scale(1) rotate(-3deg); filter: drop-shadow(0 0 4px #a855f7); }
+      100% { transform: scale(1.12) rotate(3deg); filter: drop-shadow(0 0 14px #a855f7); }
+    }
+
+    .radar-waves {
+      display: none;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid #a855f7;
+      animation: radarPulse 1.4s infinite ease-out;
+    }
+
+    .locate-graphic.active .radar-waves {
+      display: block;
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(1); opacity: 0.9; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+
+    .locate-status-text {
+      text-align: center;
+    }
+
+    .locate-state {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .locate-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ================================================= */
+    /* NÚT BẤM DƯỚI CÙNG (CĂN ĐỀU NHAU TUYỆT ĐỐI)       */
+    /* ================================================= */
+    .card-footer-area {
+      margin-top: 22px;
+      width: 100%;
+    }
+
+    .btn-action {
+      width: 100%;
+      height: 52px;
+      border-radius: 16px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-check,
+    .btn-dht {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+      color: #ffffff;
+    }
+
+    .btn-check:hover,
+    .btn-dht:hover {
+      background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.3);
+    }
+
+    .btn-pump {
+      background: #f1f5f9;
+      color: #334155;
+      border: 2px solid #e2e8f0;
+    }
+
+    .btn-pump:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-pump.active {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
+    }
+
+    .btn-locate {
+      background: #f1f5f9;
+      color: #334155;
+      border: 2px solid #e2e8f0;
+    }
+
+    .btn-locate:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-locate.active {
+      background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.35);
+    }
+
+    .btn-action:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="badge-iot">
+        <span class="dot"></span>
+        Hệ Thống IoT Nông Nghiệp Thông Minh ESP32
+      </div>
+      <h1>Bảng Điều Khiển & Giám Sát Cây Trồng</h1>
+      <p class="subtitle">Giám sát cảm biến thời gian thực & Điều khiển thiết bị hai chiều qua giao thức MQTT</p>
+    </header>
+
+    <!-- Main Grid: 4 Cột bằng nhau, cao đều nhau -->
+    <div class="dashboard-grid">
+
+      <!-- ============================================== -->
+      <!-- CỘT 1: ĐỘ ẨM ĐẤT (SOIL MOISTURE)                -->
+      <!-- ============================================== -->
+      <section class="card" id="cardMoisture">
+        <div class="card-header-area">
+          <h2><span>🌱</span> Độ Ẩm Đất (Moisture)</h2>
+        </div>
+
+        <div class="card-body-area">
+          <div class="gauge-wrapper">
+            <svg class="gauge-svg" viewBox="0 0 180 180">
+              <circle class="gauge-bg" cx="90" cy="90" r="75"></circle>
+              <circle class="gauge-bar" id="gaugeBar" cx="90" cy="90" r="75" stroke="#10b981"></circle>
+            </svg>
+            <div class="gauge-content">
+              <div>
+                <span class="moisture-value" id="moistureValue">72</span>
+                <span class="moisture-unit">%</span>
+              </div>
+              <span class="moisture-label">Độ ẩm đất</span>
+            </div>
+          </div>
+
+          <div class="status-pill" id="statusPill" style="background: var(--status-green-bg); color: var(--status-green);">
+            <span id="statusIcon">🟢</span>
+            <span id="statusText">Rất Tốt (Lý Tưởng)</span>
+          </div>
+
+          <!-- Dải màu từ xấu đến tốt (Đỏ - Vàng - Xanh) -->
+          <div class="color-legend">
+            <div class="color-gradient-bar"></div>
+          </div>
+        </div>
+
+        <div class="card-footer-area">
+          <button class="btn-action btn-check" id="btnCheckMoisture" onclick="checkMoisture()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            Kiểm Tra Độ Ẩm Ngay
+          </button>
+        </div>
+      </section>
+
+
+      <!-- ============================================== -->
+      <!-- CỘT 2: MÁY BƠM NƯỚC (RELAY OUTPUT 1)           -->
+      <!-- ============================================== -->
+      <section class="card" id="cardPump">
+        <div class="card-header-area">
+          <h2><span>💧</span> Máy Bơm Nước (Relay)</h2>
+        </div>
+
+        <div class="card-body-area">
+          <div class="pump-graphic" id="pumpGraphic">
+            <div class="water-waves"></div>
+            <div class="pump-icon" id="pumpIcon">💤</div>
+          </div>
+
+          <div class="relay-status-text">
+            <div class="relay-state" id="pumpStateText">Máy Bơm Đang Tắt</div>
+            <div class="relay-sub" id="pumpStateSub">Relay ở trạng thái ngắt (OFF)</div>
+          </div>
+        </div>
+
+        <div class="card-footer-area">
+          <button class="btn-action btn-pump" id="btnTogglePump" onclick="togglePump()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+            <span id="pumpBtnLabel">Bật Máy Bơm Tưới Cây</span>
+          </button>
+        </div>
+      </section>
+
+
+      <!-- ============================================== -->
+      <!-- CỘT 3: CẢM BIẾN DHT11 KHÔNG KHÍ (INPUT 3)       -->
+      <!-- ============================================== -->
+      <section class="card" id="cardDHT11">
+        <div class="card-header-area">
+          <h2><span>🌡️</span> Môi Trường (DHT11)</h2>
+        </div>
+
+        <div class="card-body-area">
+          <div class="dht-box-group">
+            <!-- Box 1: Nhiệt độ -->
+            <div class="dht-metric-box">
+              <div>
+                <div class="metric-name">Nhiệt Độ Không Khí</div>
+                <div class="metric-desc">Xung quanh chậu cây</div>
+              </div>
+              <div class="dht-right">
+                <div>
+                  <span class="dht-value" id="tempValue" style="color: #ea580c;">27.8</span>
+                  <span class="dht-unit">°C</span>
+                </div>
+                <span class="dht-status-tag" id="tempStatusTag" style="background: #ffedd5; color: #c2410c;">Mát Mẻ</span>
+              </div>
+            </div>
+
+            <!-- Box 2: Độ ẩm không khí -->
+            <div class="dht-metric-box">
+              <div>
+                <div class="metric-name">Độ Ẩm Không Khí</div>
+                <div class="metric-desc">Air Humidity (%RH)</div>
+              </div>
+              <div class="dht-right">
+                <div>
+                  <span class="dht-value" id="humidityValue" style="color: #0891b2;">68</span>
+                  <span class="dht-unit">%</span>
+                </div>
+                <span class="dht-status-tag" id="humidStatusTag" style="background: #cffafe; color: #0e7490;">Lý Tưởng</span>
+              </div>
+            </div>
+
+            <!-- Đánh giá tổng quan -->
+            <div class="dht-summary-bar">
+              <span>Đánh giá chung:</span>
+              <strong id="envSummary">🟢 Môi trường lý tưởng</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-footer-area">
+          <button class="btn-action btn-dht" id="btnUpdateDHT" onclick="updateDHT11()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Đọc Dữ Liệu DHT11
+          </button>
+        </div>
+      </section>
+
+
+      <!-- ============================================== -->
+      <!-- CỘT 4: ĐỊNH VỊ CHẬU CÂY (RELAY LOCATOR)         -->
+      <!-- ============================================== -->
+      <section class="card" id="cardLocate">
+        <div class="card-header-area">
+          <h2><span>📍</span> Định Vị Chậu (Relay)</h2>
+        </div>
+
+        <div class="card-body-area">
+          <div class="locate-graphic" id="locateGraphic">
+            <div class="radar-waves"></div>
+            <div class="locate-icon" id="locateIcon">🪴</div>
+          </div>
+
+          <div class="locate-status-text">
+            <div class="locate-state" id="locateStateText">Chế Độ Chờ</div>
+            <div class="locate-sub" id="locateStateSub">Relay định vị ngắt (OFF)</div>
+          </div>
+        </div>
+
+        <div class="card-footer-area">
+          <button class="btn-action btn-locate" id="btnToggleLocate" onclick="toggleLocate()">
+            <svg id="locateSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span id="locateBtnLabel">Bấm Relay Định Vị Chậu</span>
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    /* ========================================================
+     * CỘT 1: CẢM BIẾN ĐỘ ẨM ĐẤT
+     * ======================================================== */
+    const gaugeBar = document.getElementById('gaugeBar');
+    const moistureValueEl = document.getElementById('moistureValue');
+    const statusPill = document.getElementById('statusPill');
+    const statusIcon = document.getElementById('statusIcon');
+    const statusText = document.getElementById('statusText');
+
+    const CIRCUMFERENCE = 2 * Math.PI * 75;
+
+    function updateMoistureDisplay(value) {
+      const val = Math.max(0, Math.min(100, Math.round(value)));
+      moistureValueEl.textContent = val;
+
+      const offset = CIRCUMFERENCE - (val / 100) * CIRCUMFERENCE;
+      gaugeBar.style.strokeDashoffset = offset;
+
+      if (val < 35) {
+        // ĐỎ: XẤU
+        gaugeBar.style.stroke = '#ef4444';
+        statusPill.style.background = '#fef2f2';
+        statusPill.style.color = '#ef4444';
+        statusIcon.textContent = '🔴';
+        statusText.textContent = 'Xấu (Đất quá khô, cần tưới!)';
+      } else if (val <= 60) {
+        // VÀNG: TRUNG BÌNH
+        gaugeBar.style.stroke = '#f59e0b';
+        statusPill.style.background = '#fffbeb';
+        statusPill.style.color = '#d97706';
+        statusIcon.textContent = '🟡';
+        statusText.textContent = 'Tạm Ổn (Độ ẩm trung bình)';
+      } else {
+        // XANH: TỐT
+        gaugeBar.style.stroke = '#10b981';
+        statusPill.style.background = '#ecfdf5';
+        statusPill.style.color = '#059669';
+        statusIcon.textContent = '🟢';
+        statusText.textContent = 'Rất Tốt (Lý tưởng cho cây)';
+      }
+    }
+
+    function checkMoisture() {
+      const btn = document.getElementById('btnCheckMoisture');
+      btn.innerHTML = 'Đang nhận từ ESP32...';
+      btn.style.pointerEvents = 'none';
+
+      setTimeout(() => {
+        const randomValues = [24, 48, 76, 18, 55, 82, 32, 68];
+        const nextValue = randomValues[Math.floor(Math.random() * randomValues.length)];
+        updateMoistureDisplay(nextValue);
+
+        btn.innerHTML = `
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+          Kiểm Tra Độ Ẩm Ngay
+        `;
+        btn.style.pointerEvents = 'auto';
+      }, 450);
+    }
+
+
+    /* ========================================================
+     * CỘT 2: BẬT / TẮT MÁY BƠM QUA RELAY
+     * ======================================================== */
+    let isPumping = false;
+    const pumpGraphic = document.getElementById('pumpGraphic');
+    const pumpIcon = document.getElementById('pumpIcon');
+    const pumpStateText = document.getElementById('pumpStateText');
+    const pumpStateSub = document.getElementById('pumpStateSub');
+    const btnTogglePump = document.getElementById('btnTogglePump');
+    const pumpBtnLabel = document.getElementById('pumpBtnLabel');
+
+    function togglePump() {
+      isPumping = !isPumping;
+
+      if (isPumping) {
+        pumpGraphic.classList.add('active');
+        pumpIcon.textContent = '🌊';
+        pumpStateText.textContent = 'Máy Bơm Đang Tưới Cây';
+        pumpStateText.style.color = '#0284c7';
+        pumpStateSub.textContent = 'Relay ESP32 đóng (Kích hoạt máy bơm ON)';
+
+        btnTogglePump.classList.add('active');
+        pumpBtnLabel.textContent = 'Dừng Tưới (Tắt Máy Bơm)';
+
+        setTimeout(() => {
+          if (isPumping) {
+            let current = parseInt(moistureValueEl.textContent);
+            if (current < 85) updateMoistureDisplay(Math.min(92, current + 15));
+          }
+        }, 1500);
+
+      } else {
+        pumpGraphic.classList.remove('active');
+        pumpIcon.textContent = '💤';
+        pumpStateText.textContent = 'Máy Bơm Đang Tắt';
+        pumpStateText.style.color = '#0f172a';
+        pumpStateSub.textContent = 'Relay ở trạng thái ngắt (OFF)';
+
+        btnTogglePump.classList.remove('active');
+        pumpBtnLabel.textContent = 'Bật Máy Bơm Tưới Cây';
+      }
+    }
+
+
+    /* ========================================================
+     * CỘT 3: CẢM BIẾN DHT11 (NHIỆT ĐỘ & ĐỘ ẨM KHÔNG KHÍ)
+     * ======================================================== */
+    const tempValueEl = document.getElementById('tempValue');
+    const humidityValueEl = document.getElementById('humidityValue');
+    const tempStatusTag = document.getElementById('tempStatusTag');
+    const humidStatusTag = document.getElementById('humidStatusTag');
+    const envSummary = document.getElementById('envSummary');
+
+    function updateDHT11() {
+      const btn = document.getElementById('btnUpdateDHT');
+      btn.innerHTML = 'Đang đọc DHT11...';
+      btn.style.pointerEvents = 'none';
+
+      setTimeout(() => {
+        const randomTemp = (24 + Math.random() * 9).toFixed(1);
+        const randomHumid = Math.floor(50 + Math.random() * 35);
+
+        tempValueEl.textContent = randomTemp;
+        humidityValueEl.textContent = randomHumid;
+
+        // Đánh giá nhiệt độ
+        if (randomTemp > 31) {
+          tempStatusTag.textContent = 'Nắng Nóng';
+          tempStatusTag.style.background = '#fef2f2';
+          tempStatusTag.style.color = '#dc2626';
+        } else if (randomTemp < 25) {
+          tempStatusTag.textContent = 'Se Lạnh';
+          tempStatusTag.style.background = '#e0f2fe';
+          tempStatusTag.style.color = '#0284c7';
+        } else {
+          tempStatusTag.textContent = 'Dễ Chịu';
+          tempStatusTag.style.background = '#ffedd5';
+          tempStatusTag.style.color = '#c2410c';
+        }
+
+        // Đánh giá độ ẩm không khí
+        if (randomHumid > 75) {
+          humidStatusTag.textContent = 'Độ Ẩm Cao';
+          humidStatusTag.style.background = '#e0f2fe';
+          humidStatusTag.style.color = '#0284c7';
+        } else if (randomHumid < 55) {
+          humidStatusTag.textContent = 'Hanh Khô';
+          humidStatusTag.style.background = '#fef3c7';
+          humidStatusTag.style.color = '#d97706';
+        } else {
+          humidStatusTag.textContent = 'Lý Tưởng';
+          humidStatusTag.style.background = '#cffafe';
+          humidStatusTag.style.color = '#0e7490';
+        }
+
+        // Tóm tắt môi trường
+        if (randomTemp <= 31 && randomHumid >= 55 && randomHumid <= 78) {
+          envSummary.innerHTML = '🟢 Môi trường lý tưởng cho cây';
+          envSummary.style.color = '#059669';
+        } else {
+          envSummary.innerHTML = '🟡 Cần lưu ý thông gió';
+          envSummary.style.color = '#d97706';
+        }
+
+        btn.innerHTML = `
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Đọc Dữ Liệu DHT11
+        `;
+        btn.style.pointerEvents = 'auto';
+      }, 450);
+    }
+
+
+    /* ========================================================
+     * CỘT 4: BẤM RELAY ĐỊNH VỊ CHẬU CÂY
+     * ======================================================== */
+    let isLocating = false;
+    const locateGraphic = document.getElementById('locateGraphic');
+    const locateIcon = document.getElementById('locateIcon');
+    const locateStateText = document.getElementById('locateStateText');
+    const locateStateSub = document.getElementById('locateStateSub');
+    const btnToggleLocate = document.getElementById('btnToggleLocate');
+    const locateBtnLabel = document.getElementById('locateBtnLabel');
+
+    function toggleLocate() {
+      isLocating = !isLocating;
+
+      if (isLocating) {
+        // BẬT RELAY ĐỊNH VỊ (RELAY ON)
+        locateGraphic.classList.add('active');
+        locateIcon.textContent = '🔔';
+        locateStateText.textContent = 'Đang Định Vị Chậu...';
+        locateStateText.style.color = '#7c3aed';
+        locateStateSub.textContent = 'Relay đóng: Còi/Đèn chậu đang phát tín hiệu (ON)';
+
+        btnToggleLocate.classList.add('active');
+        locateBtnLabel.textContent = 'Dừng Định Vị (Tắt Relay)';
+
+        // Tự động tắt sau 8 giây nếu người dùng không bấm dừng
+        clearTimeout(window.locateTimeout);
+        window.locateTimeout = setTimeout(() => {
+          if (isLocating) {
+            toggleLocate();
+          }
+        }, 8000);
+
+      } else {
+        // TẮT RELAY ĐỊNH VỊ (RELAY OFF)
+        clearTimeout(window.locateTimeout);
+        locateGraphic.classList.remove('active');
+        locateIcon.textContent = '🪴';
+        locateStateText.textContent = 'Chế Độ Chờ';
+        locateStateText.style.color = '#0f172a';
+        locateStateSub.textContent = 'Relay định vị ngắt (OFF)';
+
+        btnToggleLocate.classList.remove('active');
+        locateBtnLabel.textContent = 'Bấm Relay Định Vị Chậu';
+      }
+    }
+
+    // Khởi tạo ban đầu
+    updateMoistureDisplay(72);
+  </script>
+</body>
+</html>

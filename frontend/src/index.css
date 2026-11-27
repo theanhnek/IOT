@@ -1,0 +1,54 @@
+:root {
+  --bg-color: #f3f6f9;
+  --card-bg: #ffffff;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --primary: #10b981;
+
+  /* Màu độ ẩm đất */
+  --status-red: #ef4444;
+  --status-red-bg: #fef2f2;
+  --status-yellow: #f59e0b;
+  --status-yellow-bg: #fffbeb;
+  --status-green: #10b981;
+  --status-green-bg: #ecfdf5;
+
+  /* Máy bơm */
+  --pump-active: #0284c7;
+  --pump-active-bg: #e0f2fe;
+
+  /* Định vị chậu */
+  --locate-active: #7c3aed;
+  --locate-active-bg: #f5f3ff;
+
+  --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 16px 32px -4px rgba(15, 23, 42, 0.08), 0 8px 16px -6px rgba(15, 23, 42, 0.04);
+  --radius: 26px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px 60px;
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(2, 132, 199, 0.07) 0px, transparent 50%);
+}
+
+#root {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}

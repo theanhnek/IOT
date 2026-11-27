@@ -1,0 +1,17 @@
+{
+  "name": "iot-smart-garden-backend",
+  "version": "1.0.0",
+  "description": "Backend Express & MQTT cho Hệ Thống Giám Sát Cây Trồng IoT ESP32",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mqtt": "^5.10.3",
+    "socket.io": "^4.8.1"
+  }
+}
