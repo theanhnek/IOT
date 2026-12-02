@@ -4,7 +4,9 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 require('dotenv').config();
 
+const authRoutes = require('./src/routes/authRoutes');
 const gardenRoutes = require('./src/routes/gardenRoutes');
+const { initDatabase } = require('./src/config/dbConfig');
 const { initMqtt } = require('./src/services/mqttService');
 const { systemState } = require('./src/models/gardenState');
 
@@ -24,9 +26,11 @@ app.use(cors());
 app.use(express.json());
 
 // Đăng ký Routes API
+app.use('/api/auth', authRoutes);
 app.use('/api', gardenRoutes);
 
-// Khởi tạo dịch vụ MQTT & truyền instance Socket.IO
+// Khởi tạo PostgreSQL Database & dịch vụ MQTT
+initDatabase();
 initMqtt(io);
 
 // Quản lý kết nối Socket.IO từ React Frontend
@@ -45,7 +49,7 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log('=======================================================');
-  console.log(`🚀 IoT Express Backend đang chạy tại: http://localhost:${PORT}`);
-  console.log(`📂 Kiến trúc phân tầng: Routes -> Controllers -> Services -> Models`);
+  console.log(`🚀 Mini Smart Plant Pot Backend chạy tại: http://localhost:${PORT}`);
+  console.log('📂 Kiến trúc: Routes -> Middlewares -> Controllers -> Services -> Models');
   console.log('=======================================================');
 });

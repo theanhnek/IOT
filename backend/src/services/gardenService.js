@@ -1,6 +1,7 @@
 const { TOPICS } = require('../config/mqttConfig');
 const { systemState, evaluateMoisture } = require('../models/gardenState');
 const { publishMessage, emitSocketEvent } = require('./mqttService');
+const { sendLowMoistureAlert } = require('./mailService');
 
 let locateAutoOffTimer = null;
 
@@ -10,12 +11,11 @@ function getSystemStatus() {
 }
 
 // 2. Luồng 1: Yêu cầu đo độ ẩm đất từ cảm biến
-function requestMoistureCheck() {
-  // Gửi lệnh MQTT yêu cầu ESP32 đọc cảm biến
+function requestMoistureCheck(userEmail = null) {
   publishMessage(TOPICS.SOIL_MOISTURE_REQ, 'READ');
 
   // Chế độ mô phỏng fallback (để test ngay cả khi chưa cắm ESP32 thật)
-  setTimeout(() => {
+  setTimeout(async () => {
     const testValues = [24, 48, 76, 18, 55, 82, 32, 68];
     const simulatedVal = testValues[Math.floor(Math.random() * testValues.length)];
     systemState.soilMoisture = {
@@ -24,6 +24,16 @@ function requestMoistureCheck() {
       lastUpdated: new Date().toISOString(),
     };
     emitSocketEvent('moisture_update', systemState.soilMoisture);
+
+    // Tự động gửi email cảnh báo khi độ ẩm đất thấp (< 35%)
+    const mailResult = await sendLowMoistureAlert(simulatedVal, userEmail);
+    if (mailResult.sent) {
+      emitSocketEvent('email_alert', {
+        moisture: simulatedVal,
+        recipient: mailResult.recipient,
+        sentAt: new Date().toISOString(),
+      });
+    }
   }, 400);
 
   return {
@@ -51,7 +61,6 @@ function controlPumpRelay(requestedState) {
 function requestDht11Read() {
   publishMessage(TOPICS.DHT11_REQ, 'READ');
 
-  // Chế độ mô phỏng fallback khi test
   setTimeout(() => {
     const simTemp = parseFloat((24 + Math.random() * 9).toFixed(1));
     const simHumid = Math.floor(50 + Math.random() * 35);
@@ -69,7 +78,7 @@ function requestDht11Read() {
   };
 }
 
-// 5. Chức năng Định vị chậu cây qua Relay
+// 5. Chức năng Còi báo động / Định vị chậu cây qua Relay
 function controlLocateRelay(requestedState) {
   const newState = typeof requestedState === 'boolean' ? requestedState : !systemState.locateRelay;
   systemState.locateRelay = newState;
@@ -86,7 +95,7 @@ function controlLocateRelay(requestedState) {
         systemState.locateRelay = false;
         publishMessage(TOPICS.LOCATE_CONTROL, 'OFF');
         emitSocketEvent('locate_update', { locateRelay: false });
-        console.log('[Garden Service] Tự động ngắt Relay định vị sau 8 giây.');
+        console.log('[Garden Service] Tự động ngắt Còi/Relay định vị sau 8 giây.');
       }
     }, 8000);
   } else {
@@ -94,7 +103,7 @@ function controlLocateRelay(requestedState) {
   }
 
   return {
-    message: `Đã ${newState ? 'BẬT' : 'TẮT'} Relay định vị chậu`,
+    message: `Đã ${newState ? 'BẬT' : 'TẮT'} Còi báo động / Định vị chậu`,
     locateRelay: systemState.locateRelay,
   };
 }

@@ -1,17 +1,19 @@
 require('dotenv').config();
 
 const MQTT_BROKER_URL = process.env.MQTT_BROKER_URL || 'mqtt://broker.hivemq.com:1883';
-const PREFIX = process.env.MQTT_TOPIC_PREFIX || 'iot_garden_2026';
+const PREFIX = process.env.MQTT_TOPIC_PREFIX || 'device';
 
+// Đồng bộ theo Hình 6 trong Báo cáo thuyết minh:
+// device/soil, device/dht, device/pump, device/buzzer
 const TOPICS = {
-  SOIL_MOISTURE_DATA: `${PREFIX}/soil_moisture`,
-  SOIL_MOISTURE_REQ: `${PREFIX}/moisture/request`,
-  DHT11_DATA: `${PREFIX}/dht11`,
+  SOIL_MOISTURE_DATA: `${PREFIX}/soil`,
+  SOIL_MOISTURE_REQ: `${PREFIX}/soil/request`,
+  DHT11_DATA: `${PREFIX}/dht`,
   DHT11_REQ: `${PREFIX}/dht/request`,
-  PUMP_CONTROL: `${PREFIX}/pump/control`,
+  PUMP_CONTROL: `${PREFIX}/pump`,
   PUMP_STATUS: `${PREFIX}/pump/status`,
-  LOCATE_CONTROL: `${PREFIX}/locate/control`,
-  LOCATE_STATUS: `${PREFIX}/locate/status`,
+  LOCATE_CONTROL: `${PREFIX}/buzzer`,
+  LOCATE_STATUS: `${PREFIX}/buzzer/status`,
 };
 
 const mqttOptions = {

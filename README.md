@@ -1,72 +1,81 @@
-# 🌿 Hệ Thống Giám Sát & Điều Khiển Nông Nghiệp Thông Minh IoT ESP32
+# 🌿 Mini Smart Plant Pot — Hệ Thống Chậu Cây Thông Minh IoT ESP32
 
-Dự án Full-stack được tổ chức theo kiến trúc phân tầng chuẩn (**Routes → Controllers → Services → Models**):
-- **Frontend:** React 18 (Vite) tách biệt `components/` và `services/`.
-- **Backend:** Node.js (Express Framework) phân tầng `routes/`, `controllers/`, `services/`, `models/`, `config/`.
-- **Firmware:** ESP32 (Arduino C++) kết nối WiFi, MQTT Broker, đọc cảm biến và điều khiển Relay.
+Dự án Full-Stack đáp ứng đầy đủ **8 / 8 chức năng** theo Báo cáo thuyết minh (Nhóm 15):
+- **Frontend:** React 18 (Vite) + Socket.IO Client — gồm Đăng nhập, Đăng ký, Quên mật khẩu và Bảng điều khiển 4 chức năng.
+- **Backend:** Node.js (Express) phân tầng chuẩn **Routes → Middlewares → Controllers → Services → Models → Config**, kết nối **PostgreSQL**, **MQTT Broker**, **Socket.IO**, và **Nodemailer**.
+- **Firmware:** ESP32 (Arduino C++) tích hợp Soil Moisture, Relay + Pump, **LDR + Grow LED tự động tại chỗ**, DHT11, và Buzzer tìm chậu.
 
 ---
 
-## 📁 Cấu Trúc Thư Mục Chuẩn MVC / Layered
+## 📁 Cấu Trúc Thư Mục
 
 ```text
 d:\IOT\
-├── backend/                              # Mã nguồn Node.js Express Backend
+├── backend/
+│   ├── sql/
+│   │   └── init.sql                     # Script tạo bảng users trên PostgreSQL
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── mqttConfig.js             # Cấu hình kết nối MQTT Broker & Topics
+│   │   │   ├── dbConfig.js              # Kết nối PostgreSQL Pool & tự tạo bảng users
+│   │   │   ├── mailConfig.js            # Cấu hình SMTP Nodemailer & ngưỡng cảnh báo
+│   │   │   └── mqttConfig.js            # Cấu hình MQTT Broker & Topics (device/*)
+│   │   ├── middlewares/
+│   │   │   └── authMiddleware.js        # Xác thực JWT bảo vệ API điều khiển
 │   │   ├── models/
-│   │   │   └── gardenState.js            # Quản lý State hệ thống & đánh giá mức độ ẩm
+│   │   │   ├── gardenState.js           # Trạng thái cảm biến & đánh giá Đỏ-Vàng-Xanh
+│   │   │   └── userModel.js             # Truy vấn PostgreSQL cho bảng users
 │   │   ├── services/
-│   │   │   ├── mqttService.js            # Xử lý kết nối MQTT, Subscribe/Publish & Socket.IO
-│   │   │   └── gardenService.js          # Nghiệp vụ 4 luồng (Độ ẩm, Máy bơm, DHT11, Định vị)
+│   │   │   ├── authService.js           # Nghiệp vụ Đăng ký, Đăng nhập (bcrypt + JWT), Quên mật khẩu
+│   │   │   ├── mailService.js           # Tự động gửi email cảnh báo khi độ ẩm đất thấp
+│   │   │   ├── mqttService.js           # Lắng nghe MQTT từ ESP32, kích hoạt mail & Socket.IO
+│   │   │   └── gardenService.js         # Nghiệp vụ Độ ẩm đất, Máy bơm, DHT11, Buzzer
 │   │   ├── controllers/
-│   │   │   └── gardenController.js       # Điều phối HTTP Request/Response
+│   │   │   ├── authController.js        # Controller Auth (/api/auth/*)
+│   │   │   └── gardenController.js      # Controller Thiết bị (/api/*)
 │   │   └── routes/
-│   │       └── gardenRoutes.js           # Định nghĩa các Endpoint REST API (/api/...)
-│   ├── .env                              # Biến môi trường (PORT, MQTT_BROKER_URL)
-│   ├── package.json
-│   └── server.js                         # Entry point khởi chạy Express & Socket.IO
+│   │       ├── authRoutes.js            # Routes Đăng ký / Đăng nhập / Quên mật khẩu
+│   │       └── gardenRoutes.js          # Routes Điều khiển & Giám sát (có JWT middleware)
+│   ├── .env                             # Cấu hình DB, JWT, MQTT, Nodemailer
+│   ├── .env.example                     # Mẫu biến môi trường
+│   └── server.js                        # Entry point Express + Socket.IO
 │
-├── frontend/                             # Mã nguồn React Frontend (Vite)
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── MoistureCard.jsx          # Component Cột 1: Cảm biến độ ẩm đất
-│   │   │   ├── PumpCard.jsx              # Component Cột 2: Máy bơm nước (Relay 1)
-│   │   │   ├── DhtCard.jsx               # Component Cột 3: Nhiệt độ & Độ ẩm khí (DHT11)
-│   │   │   └── LocateCard.jsx            # Component Cột 4: Định vị chậu cây (Relay 2)
-│   │   ├── services/
-│   │   │   └── gardenApi.js              # Các hàm gọi REST API xuống Express Backend
-│   │   ├── App.jsx                       # Component chính kết nối Socket.IO & ghép 4 cột
-│   │   ├── App.css                       # Style giao diện, hiệu ứng sóng nước, radar
-│   │   ├── index.css                     # Reset CSS & Background
-│   │   └── main.jsx                      # Điểm khởi chạy React 18
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
+├── frontend/
+│   └── src/
+│       ├── pages/
+│       │   ├── LoginPage.jsx            # Trang Đăng nhập (Wireframe Hình 3)
+│       │   ├── RegisterPage.jsx         # Trang Đăng ký tài khoản (Wireframe Hình 4)
+│       │   ├── ForgotPasswordPage.jsx   # Trang Quên mật khẩu
+│       │   └── DashboardPage.jsx        # Trang chủ Dashboard (Wireframe Hình 5)
+│       ├── components/
+│       │   ├── MoistureCard.jsx         # ID 1: Cảm biến độ ẩm đất
+│       │   ├── PumpCard.jsx             # ID 2: Máy bơm nước + Relay
+│       │   ├── DhtCard.jsx              # ID 4: Cảm biến DHT11
+│       │   └── LocateCard.jsx           # ID 5: Còi báo động / Định vị chậu
+│       ├── services/
+│       │   ├── authApi.js               # Gọi API Auth & lưu JWT session
+│       │   └── gardenApi.js             # Gọi API thiết bị kèm Authorization Bearer Token
+│       ├── styles/
+│       │   └── Auth.css                 # Giao diện trang Đăng nhập / Đăng ký
+│       ├── App.jsx
+│       └── App.css
 │
-├── esp32_firmware/                       # Mã nguồn nạp vào Board ESP32
-│   └── esp32_smart_garden.ino            # Code Arduino C++ đọc cảm biến & đóng ngắt Relay
-├── index.html                            # Bản HTML tĩnh độc lập
-└── README.md                             # Tài liệu hướng dẫn
+└── esp32_firmware/
+    └── esp32_smart_garden.ino           # Firmware ESP32 (gồm ID 1, 2, 3 LDR+LED, 4, 5)
 ```
 
 ---
 
-## 🚀 Hướng Dẫn Khởi Chạy Nhanh
+## ⚙️ Cấu Hình Trước Khi Chạy
 
-### Bước 1: Khởi động Backend (Express Server)
-Mở Terminal thứ 1:
-```bash
-cd d:\IOT\backend
-npm start
-```
-> Server chạy tại: **http://localhost:5000**
+1. **PostgreSQL (ID 7):**
+   - Tạo database tên `smart_plant_pot` trên PostgreSQL (pgAdmin hoặc `CREATE DATABASE smart_plant_pot;`).
+   - Cập nhật `PGUSER`, `PGPASSWORD`, `PGDATABASE` trong `backend/.env`.
+   - Khi chạy Backend, bảng `users` sẽ tự động được tạo (hoặc chạy thủ công `backend/sql/init.sql`).
 
-### Bước 2: Khởi động Frontend (React App)
-Mở Terminal thứ 2:
-```bash
-cd d:\IOT\frontend
-npm run dev
-```
-> Giao diện React mở tại: **http://localhost:3000**
+2. **Nodemailer Email Cảnh Báo (ID 6):**
+   - Cập nhật `MAIL_USER` (Gmail) và `MAIL_PASS` (Gmail App Password 16 ký tự) trong `backend/.env`.
+   - Khi độ ẩm đất xuống dưới `35%`, Backend tự động gửi email cảnh báo tới email của tài khoản đăng nhập (hoặc `ALERT_EMAIL` trong `.env`).
+
+3. **Khởi chạy:**
+   - **Backend:** `cd d:\IOT\backend` → `npm start` (chạy tại `http://localhost:5000`)
+   - **Frontend:** `cd d:\IOT\frontend` → `npm run dev` (chạy tại `http://localhost:3000`)

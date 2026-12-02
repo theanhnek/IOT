@@ -17,10 +17,10 @@ const getStatus = (req, res) => {
   }
 };
 
-// POST /api/check-moisture (Luồng 1: Kiểm tra độ ẩm đất)
+// POST /api/check-moisture (Luồng 1: Kiểm tra độ ẩm đất + tự động gửi email nếu ẩm thấp)
 const checkMoisture = (req, res) => {
   try {
-    const result = gardenService.requestMoistureCheck();
+    const result = gardenService.requestMoistureCheck(req.user?.email || null);
     res.status(200).json({
       success: true,
       ...result,
@@ -69,7 +69,7 @@ const readDht = (req, res) => {
   }
 };
 
-// POST /api/locate (Chức năng Định vị chậu qua Relay)
+// POST /api/locate (Chức năng Còi báo động / Định vị chậu qua Relay)
 const toggleLocate = (req, res) => {
   try {
     const { state } = req.body;
@@ -81,7 +81,7 @@ const toggleLocate = (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: 'Lỗi khi điều khiển Relay định vị chậu',
+      message: 'Lỗi khi điều khiển Còi báo động / Định vị chậu',
       error: error.message,
     });
   }

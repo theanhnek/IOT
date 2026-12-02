@@ -1,6 +1,7 @@
 const mqtt = require('mqtt');
 const { MQTT_BROKER_URL, TOPICS, mqttOptions } = require('../config/mqttConfig');
 const { systemState, evaluateMoisture } = require('../models/gardenState');
+const { sendLowMoistureAlert } = require('./mailService');
 
 let mqttClient = null;
 let ioInstance = null;
@@ -68,14 +69,26 @@ function initMqtt(io) {
         }
 
         if (!isNaN(val)) {
+          const roundedVal = Math.round(val);
           systemState.soilMoisture = {
-            value: Math.round(val),
-            status: evaluateMoisture(val),
+            value: roundedVal,
+            status: evaluateMoisture(roundedVal),
             lastUpdated: new Date().toISOString(),
           };
           if (ioInstance) {
             ioInstance.emit('moisture_update', systemState.soilMoisture);
           }
+
+          // ID 6: Tự động gửi email cảnh báo khi độ ẩm đất xuống thấp (< 35%)
+          sendLowMoistureAlert(roundedVal).then((mailResult) => {
+            if (mailResult.sent && ioInstance) {
+              ioInstance.emit('email_alert', {
+                moisture: roundedVal,
+                recipient: mailResult.recipient,
+                sentAt: new Date().toISOString(),
+              });
+            }
+          });
         }
       }
 
@@ -101,7 +114,7 @@ function initMqtt(io) {
         }
       }
 
-      // 4. Nhận phản hồi trạng thái Relay Định vị chậu
+      // 4. Nhận phản hồi trạng thái Còi báo động / Định vị chậu
       else if (topic === TOPICS.LOCATE_STATUS) {
         const state = msgStr.toUpperCase() === 'ON' || msgStr === '1' || msgStr === 'true';
         systemState.locateRelay = state;

@@ -1,7 +1,13 @@
 /*
  * ==================================================================================
- * HỆ THỐNG IoT GIÁM SÁT & ĐIỀU KHIỂN CÂY TRỒNG THÔNG MINH - ESP32
+ * MINI SMART PLANT POT — FIRMWARE ESP32 (ĐẦY ĐỦ 5 CHỨC NĂNG PHẦN CỨNG)
  * ==================================================================================
+ * - ID 1: Cảm biến độ ẩm đất (Soil Moisture) -> MQTT -> Web
+ * - ID 2: Web -> MQTT -> Relay + Máy bơm nước mini
+ * - ID 3: Cảm biến ánh sáng (LDR) -> ESP32 -> Đèn LED quang hợp (Tự động tại chỗ)
+ * - ID 4: Cảm biến DHT11 (Nhiệt độ & Độ ẩm không khí) -> MQTT -> Web
+ * - ID 5: Web -> MQTT -> Còi báo động (Buzzer) tìm chậu
+ *
  * Thư viện cần cài trong Arduino IDE:
  * 1. PubSubClient (bởi Nick O'Leary)
  * 2. DHT sensor library (bởi Adafruit)
@@ -14,70 +20,79 @@
 #include "DHT.h"
 
 // 1. Cấu hình WiFi
-const char* ssid = "YOUR_WIFI_SSID";          // Tên WiFi nhà bạn
-const char* password = "YOUR_WIFI_PASSWORD";  // Mật khẩu WiFi
+const char* ssid = "YOUR_WIFI_SSID";          // Đổi thành tên WiFi của bạn
+const char* password = "YOUR_WIFI_PASSWORD";  // Đổi thành mật khẩu WiFi
 
-// 2. Cấu hình MQTT Broker (Trùng với file .env của Express Backend)
-const char* mqtt_server = "broker.hivemq.com";
+// 2. Cấu hình MQTT Broker (Khớp với backend/.env và Hình 6 báo cáo)
+const char* mqtt_server = "broker.hivemq.com"; // Hoặc IP máy chạy Mosquitto
 const int mqtt_port = 1883;
-const char* mqtt_prefix = "iot_garden_2026";
+const char* mqtt_prefix = "device";
 
 // 3. Khai báo chân GPIO trên ESP32
-#define SOIL_MOISTURE_PIN 34    // Chân Analog ADC đọc cảm biến độ ẩm đất
-#define DHTPIN 4                // Chân Data cảm biến DHT11
-#define DHTTYPE DHT11           // Loại cảm biến DHT11
-#define RELAY_PUMP_PIN 26       // Chân điều khiển Relay Máy bơm nước mini (Luồng 2)
-#define RELAY_LOCATE_PIN 25     // Chân điều khiển Relay Định vị chậu (Còi/Đèn)
+#define SOIL_MOISTURE_PIN 34    // Input 1: Cảm biến độ ẩm đất (ADC)
+#define LDR_PIN           35    // Input 2: Cảm biến ánh sáng LDR (AO - ADC hoặc DO)
+#define DHTPIN             4    // Input 3: Cảm biến nhiệt độ & độ ẩm DHT11
+#define DHTTYPE        DHT11
+
+#define RELAY_PUMP_PIN    26    // Output 1: Module Relay điều khiển Máy bơm nước mini
+#define LED_GROW_PIN      27    // Output 2: Đèn LED quang hợp (Tự động bật khi trời tối)
+#define BUZZER_PIN        25    // Output 3: Còi báo động (Buzzer) định vị chậu
+
+// Ngưỡng ánh sáng (Module LDR analog: trời càng tối giá trị ADC càng cao, từ 0 - 4095)
+// Nếu bạn dùng chân DO (Digital) thì đổi logic đọc sang digitalRead(LDR_PIN) == HIGH
+#define LDR_DARK_THRESHOLD 2500
 
 // Khởi tạo đối tượng
 DHT dht(DHTPIN, DHTTYPE);
 WiFiClient espClient;
 PubSubClient client(espClient);
 
-// Định nghĩa Topic MQTT
+// Các Topic MQTT khớp Hình 6 báo cáo
 String topic_soil_data;
 String topic_soil_req;
 String topic_dht_data;
 String topic_dht_req;
 String topic_pump_ctrl;
 String topic_pump_status;
-String topic_locate_ctrl;
-String topic_locate_status;
+String topic_buzzer_ctrl;
+String topic_buzzer_status;
 
 unsigned long lastSend = 0;
-const long interval = 5000; // Tự động gửi dữ liệu định kỳ mỗi 5 giây
+const long interval = 5000; // Tự động gửi dữ liệu cảm biến mỗi 5 giây
+bool lastGrowLedState = false;
 
 void setupTopics() {
-  topic_soil_data     = String(mqtt_prefix) + "/soil_moisture";
-  topic_soil_req      = String(mqtt_prefix) + "/moisture/request";
-  topic_dht_data      = String(mqtt_prefix) + "/dht11";
+  topic_soil_data     = String(mqtt_prefix) + "/soil";
+  topic_soil_req      = String(mqtt_prefix) + "/soil/request";
+  topic_dht_data      = String(mqtt_prefix) + "/dht";
   topic_dht_req       = String(mqtt_prefix) + "/dht/request";
-  topic_pump_ctrl     = String(mqtt_prefix) + "/pump/control";
+  topic_pump_ctrl     = String(mqtt_prefix) + "/pump";
   topic_pump_status   = String(mqtt_prefix) + "/pump/status";
-  topic_locate_ctrl   = String(mqtt_prefix) + "/locate/control";
-  topic_locate_status = String(mqtt_prefix) + "/locate/status";
+  topic_buzzer_ctrl   = String(mqtt_prefix) + "/buzzer";
+  topic_buzzer_status = String(mqtt_prefix) + "/buzzer/status";
 }
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("\n--- Khoi dong He thong IoT Smart Garden ESP32 ---");
+  Serial.println("\n--- Khoi dong Mini Smart Plant Pot (ESP32) ---");
 
   setupTopics();
 
-  // Cấu hình chân Relay là OUTPUT (Mặc định ngắt Relay)
+  // Cấu hình Input / Output
+  pinMode(LDR_PIN, INPUT);
   pinMode(RELAY_PUMP_PIN, OUTPUT);
-  pinMode(RELAY_LOCATE_PIN, OUTPUT);
-  digitalWrite(RELAY_PUMP_PIN, LOW);   // Hoặc HIGH tùy loại module relay kích mức cao/thấp
-  digitalWrite(RELAY_LOCATE_PIN, LOW);
+  pinMode(LED_GROW_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
 
-  // Khởi động cảm biến DHT11
+  // Trạng thái tắt ban đầu
+  digitalWrite(RELAY_PUMP_PIN, LOW); // Đổi thành HIGH nếu dùng Relay kích mức thấp
+  digitalWrite(LED_GROW_PIN, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
+
   dht.begin();
-
-  // Kết nối WiFi
   setup_wifi();
 
-  // Cấu hình MQTT
   client.setServer(mqtt_server, mqtt_port);
   client.setCallback(mqttCallback);
 }
@@ -97,7 +112,24 @@ void setup_wifi() {
   Serial.println(WiFi.localIP());
 }
 
-// Xử lý lệnh nhận được từ Web Frontend qua Backend Express
+// =========================================================================
+// ID 3: XỬ LÝ TẠI CHỖ (KHÔNG QUA WEB) - LDR TỰ ĐỘNG BẬT/TẮT LED QUANG HỢP
+// =========================================================================
+void handleAutoGrowLight() {
+  int lightValue = analogRead(LDR_PIN);
+  bool isDark = (lightValue >= LDR_DARK_THRESHOLD);
+
+  digitalWrite(LED_GROW_PIN, isDark ? HIGH : LOW);
+
+  if (isDark != lastGrowLedState) {
+    lastGrowLedState = isDark;
+    Serial.print("[LDR Local] Gia tri anh sang = ");
+    Serial.print(lightValue);
+    Serial.println(isDark ? " => Troi toi -> TU DONG BAT LED quang hop!" : " => Du sang -> TAT LED quang hop.");
+  }
+}
+
+// Xử lý lệnh nhận từ Web Frontend qua Backend Express
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   String message = "";
   for (unsigned int i = 0; i < length; i++) {
@@ -108,7 +140,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.print("]: ");
   Serial.println(message);
 
-  // 1. Luồng 2: Lệnh bật/tắt máy bơm tưới cây
+  // ID 2: Điều khiển Máy bơm nước qua Relay
   if (String(topic) == topic_pump_ctrl) {
     if (message == "ON") {
       digitalWrite(RELAY_PUMP_PIN, HIGH);
@@ -121,25 +153,25 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     }
   }
 
-  // 2. Lệnh Định vị chậu cây qua Relay
-  else if (String(topic) == topic_locate_ctrl) {
+  // ID 5: Điều khiển Còi báo động (Buzzer) tìm chậu
+  else if (String(topic) == topic_buzzer_ctrl) {
     if (message == "ON") {
-      digitalWrite(RELAY_LOCATE_PIN, HIGH);
-      client.publish(topic_locate_status.c_str(), "ON");
-      Serial.println("=> Relay Dinh vi: DA BAT (ON)");
+      digitalWrite(BUZZER_PIN, HIGH);
+      client.publish(topic_buzzer_status.c_str(), "ON");
+      Serial.println("=> Coi bao dong (Buzzer): DA BAT (ON)");
     } else if (message == "OFF") {
-      digitalWrite(RELAY_LOCATE_PIN, LOW);
-      client.publish(topic_locate_status.c_str(), "OFF");
-      Serial.println("=> Relay Dinh vi: DA TAT (OFF)");
+      digitalWrite(BUZZER_PIN, LOW);
+      client.publish(topic_buzzer_status.c_str(), "OFF");
+      Serial.println("=> Coi bao dong (Buzzer): DA TAT (OFF)");
     }
   }
 
-  // 3. Yêu cầu đọc cảm biến độ ẩm đất ngay lập tức
+  // ID 1: Yêu cầu đọc cảm biến độ ẩm đất ngay
   else if (String(topic) == topic_soil_req) {
     readAndSendSoilMoisture();
   }
 
-  // 4. Yêu cầu đọc cảm biến DHT11 ngay lập tức
+  // ID 4: Yêu cầu đọc cảm biến DHT11 ngay
   else if (String(topic) == topic_dht_req) {
     readAndSendDHT11();
   }
@@ -147,14 +179,16 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
 void reconnect() {
   while (!client.connected()) {
+    // Vẫn giữ đèn quang hợp tự động hoạt động ngay cả khi mất mạng WiFi/MQTT
+    handleAutoGrowLight();
+
     Serial.print("Dang ket noi MQTT Broker...");
-    String clientId = "ESP32_Garden_" + String(random(0xffff), HEX);
-    
+    String clientId = "ESP32_PlantPot_" + String(random(0xffff), HEX);
+
     if (client.connect(clientId.c_str())) {
       Serial.println(" Da ket noi thanh cong!");
-      // Đăng ký nhận lệnh từ Web
       client.subscribe(topic_pump_ctrl.c_str());
-      client.subscribe(topic_locate_ctrl.c_str());
+      client.subscribe(topic_buzzer_ctrl.c_str());
       client.subscribe(topic_soil_req.c_str());
       client.subscribe(topic_dht_req.c_str());
       Serial.println("Da subscribe cac topic dieu khien.");
@@ -167,10 +201,9 @@ void reconnect() {
   }
 }
 
-// Hàm đọc độ ẩm đất & chuyển đổi sang % (0% - 100%)
+// ID 1: Đọc độ ẩm đất & gửi MQTT
 void readAndSendSoilMoisture() {
   int rawValue = analogRead(SOIL_MOISTURE_PIN);
-  // Hiệu chuẩn giá trị Analog ADC ESP32 (0-4095): Càng khô số càng cao, càng ẩm số càng thấp
   int moisturePercent = map(rawValue, 4095, 1200, 0, 100);
   moisturePercent = constrain(moisturePercent, 0, 100);
 
@@ -181,7 +214,7 @@ void readAndSendSoilMoisture() {
   Serial.println("%");
 }
 
-// Hàm đọc nhiệt độ & độ ẩm không khí từ DHT11
+// ID 4: Đọc nhiệt độ & độ ẩm không khí DHT11 & gửi MQTT
 void readAndSendDHT11() {
   float h = dht.readHumidity();
   float t = dht.readTemperature();
@@ -198,12 +231,15 @@ void readAndSendDHT11() {
 }
 
 void loop() {
+  // ID 3: Luôn xử lý tại chỗ LDR -> LED quang hợp
+  handleAutoGrowLight();
+
   if (!client.connected()) {
     reconnect();
   }
   client.loop();
 
-  // Tự động đọc và gửi định kỳ mỗi 5 giây
+  // Định kỳ gửi dữ liệu cảm biến lên MQTT
   unsigned long now = millis();
   if (now - lastSend > interval) {
     lastSend = now;
