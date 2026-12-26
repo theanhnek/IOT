@@ -20,13 +20,13 @@
 #include "DHT.h"
 
 // 1. Cấu hình WiFi
-const char* ssid = "YOUR_WIFI_SSID";          // Đổi thành tên WiFi của bạn
-const char* password = "YOUR_WIFI_PASSWORD";  // Đổi thành mật khẩu WiFi
+const char* ssid = "P16.08";          // Đổi thành tên WiFi của bạn
+const char* password = "AIY982005";  // Đổi thành mật khẩu WiFi
 
 // 2. Cấu hình MQTT Broker (Khớp với backend/.env và Hình 6 báo cáo)
 const char* mqtt_server = "broker.hivemq.com"; // Hoặc IP máy chạy Mosquitto
 const int mqtt_port = 1883;
-const char* mqtt_prefix = "device";
+const char* mqtt_prefix = "group015/iot/mini_smart_pot/na_ta";
 
 // 3. Khai báo chân GPIO trên ESP32
 #define SOIL_MOISTURE_PIN 34    // Input 1: Cảm biến độ ẩm đất (ADC)
@@ -57,8 +57,13 @@ String topic_pump_status;
 String topic_buzzer_ctrl;
 String topic_buzzer_status;
 
-unsigned long lastSend = 0;
-const long interval = 5000; // Tự động gửi dữ liệu cảm biến mỗi 5 giây
+// ===== THỜI GIAN TÍNH BẰNG GIÂY (millis() / 1000) =====
+unsigned long lastSend = 0;                 // Mốc giây gửi dữ liệu MQTT lần cuối
+const unsigned long interval = 5;           // Tự động gửi dữ liệu cảm biến mỗi 5 GIÂY
+
+unsigned long lastLdrRead = 0;              // Mốc giây đọc LDR lần cuối
+const unsigned long ldrInterval = 2;        // Đọc cảm biến ánh sáng mỗi 2 GIÂY
+
 bool lastGrowLedState = false;
 
 void setupTopics() {
@@ -86,7 +91,7 @@ void setup() {
   pinMode(BUZZER_PIN, OUTPUT);
 
   // Trạng thái tắt ban đầu
-  digitalWrite(RELAY_PUMP_PIN, LOW); // Đổi thành HIGH nếu dùng Relay kích mức thấp
+  digitalWrite(RELAY_PUMP_PIN, HIGH); // Đổi thành HIGH nếu dùng Relay kích mức thấp
   digitalWrite(LED_GROW_PIN, LOW);
   digitalWrite(BUZZER_PIN, LOW);
 
@@ -114,8 +119,17 @@ void setup_wifi() {
 
 // =========================================================================
 // ID 3: XỬ LÝ TẠI CHỖ (KHÔNG QUA WEB) - LDR TỰ ĐỘNG BẬT/TẮT LED QUANG HỢP
+// Chỉ đọc LDR 1 lần mỗi 2 giây (đo bằng millis() / 1000), không đọc liên tục
 // =========================================================================
 void handleAutoGrowLight() {
+  unsigned long nowSec = millis() / 1000;
+
+  // Chưa đủ 2 giây kể từ lần đọc trước -> thoát, không đọc cảm biến
+  if (nowSec - lastLdrRead < ldrInterval) {
+    return;
+  }
+  lastLdrRead = nowSec;
+
   int lightValue = analogRead(LDR_PIN);
   bool isDark = (lightValue >= LDR_DARK_THRESHOLD);
 
@@ -143,11 +157,11 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   // ID 2: Điều khiển Máy bơm nước qua Relay
   if (String(topic) == topic_pump_ctrl) {
     if (message == "ON") {
-      digitalWrite(RELAY_PUMP_PIN, HIGH);
+      digitalWrite(RELAY_PUMP_PIN, LOW);
       client.publish(topic_pump_status.c_str(), "ON");
       Serial.println("=> Relay May bom: DA BAT (ON)");
     } else if (message == "OFF") {
-      digitalWrite(RELAY_PUMP_PIN, LOW);
+      digitalWrite(RELAY_PUMP_PIN, HIGH);
       client.publish(topic_pump_status.c_str(), "OFF");
       Serial.println("=> Relay May bom: DA TAT (OFF)");
     }
@@ -231,7 +245,7 @@ void readAndSendDHT11() {
 }
 
 void loop() {
-  // ID 3: Luôn xử lý tại chỗ LDR -> LED quang hợp
+  // ID 3: Xử lý tại chỗ LDR -> LED quang hợp (hàm tự giới hạn 2 giây/lần)
   handleAutoGrowLight();
 
   if (!client.connected()) {
@@ -239,10 +253,10 @@ void loop() {
   }
   client.loop();
 
-  // Định kỳ gửi dữ liệu cảm biến lên MQTT
-  unsigned long now = millis();
-  if (now - lastSend > interval) {
-    lastSend = now;
+  // Định kỳ gửi dữ liệu cảm biến lên MQTT (tính bằng giây)
+  unsigned long nowSec = millis() / 1000;
+  if (nowSec - lastSend >= interval) {
+    lastSend = nowSec;
     readAndSendSoilMoisture();
     readAndSendDHT11();
   }
